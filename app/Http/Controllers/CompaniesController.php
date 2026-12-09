@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\companiesModel;
+use App\Models\ContactsModel;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -24,6 +27,23 @@ class CompaniesController extends Controller
         return view('companies.guest', compact('companies'));
     }
 
+    public function guestUserInfo(string $id): View
+    {
+        try {
+            $companyId = Crypt::decryptString($id);
+            abort_unless(ctype_digit($companyId), 404);
+        } catch (DecryptException $exception) {
+            abort(404);
+        }
+
+        $company = companiesModel::findOrFail($companyId, ['id', 'company_name', 'logo_path', 'category', 'color_scheme']);
+        $contacts = ContactsModel::where('companies_id', $company->id)
+            ->orderBy('contact_nane')
+            ->get(['contact_nane', 'contact']);
+
+        return view('companies.guestUserInfo', compact('company', 'contacts'));
+    }
+
     public function guestAdmin(Request $request)
     {
         if ($request->isMethod('get')) {
@@ -38,10 +58,12 @@ class CompaniesController extends Controller
 
             return DataTables::of($companiesData)
                 ->whitelist(['companies.company_name', 'companies.category', 'companies.color_scheme', 'companies.created_when', 'creator.name'])
-                ->addColumn('view', function () {
-                    return '<span class="guest-company-view-icon" title="View" aria-label="View">'
-                        . '<i class="fa-solid fa-eye" aria-hidden="true"></i></span>';
+                ->addColumn('view', function ($row) {
+                    $url = route('guest-admin.company', ['id' => Crypt::encryptString((string) $row->id)]);
+                    return '<a href="' . e($url) . '" class="guest-company-view-icon" title="View contacts" aria-label="View contacts">'
+                        . '<i class="fa-solid fa-eye" aria-hidden="true"></i></a>';
                 })
+                
                 ->addColumn('logo', function ($row) {
                     if (! $row->logo_path) {
                         return 'â€”';
@@ -172,4 +194,65 @@ class CompaniesController extends Controller
         abort(400);
     }
 
+    public function guestPerCompanies(Request $request, string $id)
+    {
+        try {
+            $companyId = Crypt::decryptString($id);
+            abort_unless(ctype_digit($companyId), 404);
+        } catch (DecryptException $exception) {
+            abort(404);
+        }
+
+        $company = companiesModel::findOrFail($companyId);
+
+        if ($request->getting === 'contacts') {
+            $data = ContactsModel::query()
+                ->leftJoin('users as creator', 'creator.id', '=', 'contacts.created_by')
+                ->where('contacts.companies_id', $company->id)
+                ->select('contacts.id', 'contacts.contact_nane', 'contacts.contact', 'contacts.created_when', 'creator.name as creator_name');
+
+            return DataTables::of($data)
+                ->whitelist(['contacts.contact_nane', 'contacts.contact', 'contacts.created_when', 'creator.name'])
+                ->addColumn('created_date', function ($row) {
+                    return $row->created_when?->format('M d, Y g:i A') ?? '—';
+                })
+                ->make(true);
+        }
+
+        if ($request->type === 'get_contact') {
+            $request->validate(['id' => ['required', 'integer']]);
+            $contact = ContactsModel::where('companies_id', $company->id)->findOrFail($request->id);
+
+            return response()->json($contact->only('id', 'contact_nane', 'contact'));
+        }
+
+        if ($request->type === 'add_contact' || $request->type === 'edit_contact') {
+            $request->validate([
+                'id' => [$request->type === 'edit_contact' ? 'required' : 'nullable', 'integer'],
+                'contact_nane' => ['required', 'string', 'max:255'],
+                'contact' => ['required', 'string', 'max:255'],
+            ]);
+
+            if ($request->type === 'edit_contact') {
+                $contact = ContactsModel::where('companies_id', $company->id)->findOrFail($request->id);
+            } else {
+                $contact = new ContactsModel();
+                $contact->companies_id = $company->id;
+                $contact->created_by = $request->user()->id;
+                $contact->created_when = now();
+            }
+
+            $contact->contact_nane = $request->contact_nane;
+            $contact->contact = $request->contact;
+            $contact->save();
+
+            return response()->json(['message' => $request->type === 'add_contact' ? 'Contact added.' : 'Contact updated.']);
+        }
+
+        if ($request->isMethod('get')) {
+            return view('companies.guestPercompanies', compact('company', 'id'));
+        }
+
+        abort(400);
+    }
 }

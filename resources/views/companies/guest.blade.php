@@ -12,7 +12,9 @@
         .guest-heading h1::after { content: ''; display: block; width: 62px; height: 5px; margin: 1rem auto 0; border-radius: 5px; background: #df941c; }
         .guest-heading p { color: #35444a; font-size: clamp(1rem, 2vw, 1.35rem); margin: 0; }
         .guest-companies { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; max-width: 1500px; margin: 0 auto; }
-        .guest-company { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 235px; padding: 1.5rem 1rem; background: #fff; border: 2px solid var(--company-color); border-radius: 18px; box-shadow: 0 6px 14px #18362710; text-align: center; }
+        .guest-company { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 235px; padding: 1.5rem 1rem; background: #fff; border: 2px solid var(--company-color); border-radius: 18px; box-shadow: 0 6px 14px #18362710; text-align: center; text-decoration: none; transition: transform .18s, box-shadow .18s; }
+        .guest-company:hover, .guest-company:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 24px #18362725; }
+        .guest-company-arrow { margin-top: 1rem; color: #164f35; }
         .guest-company-logo { width: 105px; height: 85px; max-width: 100%; object-fit: contain; margin-bottom: 1rem; }
         .guest-company-placeholder { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 1rem; border-radius: 16px; background: #eef3ed; color: #285440; font-size: 1.6rem; }
         .guest-company h2 { max-width: 100%; margin: 0; color: #102d20; font-size: clamp(1rem, 1.5vw, 1.25rem); font-weight: 800; overflow-wrap: anywhere; }
@@ -34,6 +36,7 @@
             .guest-company-placeholder { flex: 0 0 62px; width: 62px; height: 62px; margin: 0; }
             .guest-company h2 { font-size: 1.05rem; }
             .guest-company p { font-size: .8rem; margin-top: .2rem; }
+            .guest-company-arrow { margin: 0 0 0 auto; }
         }
     </style>
 
@@ -49,7 +52,7 @@
                 @php
                     $color = preg_match('/^#[0-9a-f]{6}$/iD', $company->color_scheme ?? '') ? $company->color_scheme : '#dce7dc';
                 @endphp
-                <article class="guest-company" style="--company-color: {{ $color }}">
+                <a class="guest-company" style="--company-color: {{ $color }}" href="{{ route('guest.company', ['id' => Illuminate\Support\Facades\Crypt::encryptString((string) $company->id)]) }}">
                     @if ($company->logo_path)
                         <img class="guest-company-logo" src="{{ asset($company->logo_path) }}" alt="" loading="lazy">
                     @else
@@ -61,7 +64,8 @@
                             <p>{{ $company->category }}</p>
                         @endif
                     </div>
-                </article>
+                    <i class="fa-solid fa-chevron-right guest-company-arrow" aria-hidden="true"></i>
+                </a>
             @empty
                 <p class="guest-empty">No companies are available yet.</p>
             @endforelse

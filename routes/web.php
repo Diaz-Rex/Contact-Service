@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::group(['middleware' => 'guest'], function () {
     Route::get('/guest', [CompaniesController::class, 'guest'])->name('guest');
+    Route::get('/guest/company/{id}', [CompaniesController::class, 'guestUserInfo'])->name('guest.company');
     Route::get('/sign-in', [SessionsController::class, 'create'])->name('login');
     Route::post('/sign-in', [SessionsController::class, 'store'])->middleware('throttle:10,1');
 });
@@ -36,6 +37,8 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'auth.session'])->group(fu
 
         Route::post('/guest-admin', [CompaniesController::class, 'guestAdmin'])->name('guest-admin.index');
         Route::get('/guest-admin', [CompaniesController::class, 'guestAdmin'])->name('guest-admin.index');
+        Route::post('/guest-admin/companies/{id}', [CompaniesController::class, 'guestPerCompanies'])->name('guest-admin.company');
+        Route::get('/guest-admin/companies/{id}', [CompaniesController::class, 'guestPerCompanies'])->name('guest-admin.company');
 
         Route::prefix('superadmin')->group(function () {
             Route::post('/authority', [AuthorityController::class, 'authority'])->name('superadmin.authority');
