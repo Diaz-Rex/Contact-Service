@@ -13,9 +13,9 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         $userinfo = $request->user();
-        $canViewDashboard = $userinfo->can('dashboard');
-        $canViewUsers = $canViewDashboard && $userinfo->can('user_management');
-        $canViewAuthority = $canViewDashboard && $userinfo->can('authority');
+        $canViewDashboard = $userinfo->hasAuthority('dashboard');
+        $canViewUsers = $canViewDashboard && $userinfo->hasAuthorities(['superadmin', 'user_management']);
+        $canViewAuthority = $canViewDashboard && $userinfo->hasAuthorities(['superadmin', 'authority']);
 
         if ($request->getting == 'recent_users') {
             abort_unless($request->isMethod('post') && $canViewUsers, 403);

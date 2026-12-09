@@ -62,7 +62,7 @@ class AuthorityController extends Controller
 
             DB::transaction(function () use ($request, $linkIds) {
                 $adminLink = UrlModel::where('linkName', 'superadmin')->lockForUpdate()->firstOrFail();
-                abort_unless($request->user()->can('authority'), 403);
+                abort_unless($request->user()->hasAuthorities(['superadmin', 'authority']), 403);
 
                 $user = User::lockForUpdate()->findOrFail($request->id);
                 $isSelf = $user->id === $request->user()->id;

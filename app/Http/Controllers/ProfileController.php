@@ -21,7 +21,7 @@ class ProfileController extends Controller
 
             $data = User::query()->select('id', 'name', 'email', 'active', 'created_at')
                 ->withExists(['authorityLinks as is_superadmin' => fn ($query) => $query->where('linkName', 'superadmin')]);
-            $canManageAdmins = $request->user()->can('authority');
+            $canManageAdmins = $request->user()->hasAuthorities(['superadmin', 'authority']);
             $currentUserId = $request->user()->id;
 
             if (in_array($request->input('filter_active'), ['0', '1'], true)) {
@@ -32,7 +32,9 @@ class ProfileController extends Controller
                 ->whitelist(['name', 'email', 'active', 'created_at'])
                 ->addColumn('status', fn (User $row) => view('pages.user.cells.status', compact('row'))->render())
                 ->addColumn('created_dateText', fn (User $row) => $row->created_at?->format('M d, Y') ?? '—')
-                ->addColumn('action', fn (User $row) => view('pages.user.cells.actions', compact('row', 'canManageAdmins', 'currentUserId'))->render())
+                ->addColumn('action', function (User $row) use ($canManageAdmins, $currentUserId) {
+                    return view('pages.user.cells.actions', compact('row', 'canManageAdmins', 'currentUserId'))->render();
+                })
                 ->rawColumns(['status', 'action'])
                 ->make(true);
         }
@@ -70,7 +72,7 @@ class ProfileController extends Controller
             $request->validate(['id' => ['required', 'integer']]);
             DB::transaction(function () use ($request) {
                 UrlModel::where('linkName', 'superadmin')->lockForUpdate()->firstOrFail();
-                abort_unless($request->user()->can('user_management'), 403);
+                abort_unless($request->user()->hasAuthorities(['superadmin', 'user_management']), 403);
 
                 $user = User::lockForUpdate()->findOrFail($request->id);
                 $this->authorizeUserEdit($request, $user);
@@ -107,7 +109,7 @@ class ProfileController extends Controller
 
             DB::transaction(function () use ($request, $active) {
                 UrlModel::where('linkName', 'superadmin')->lockForUpdate()->firstOrFail();
-                abort_unless($request->user()->can('user_management'), 403);
+                abort_unless($request->user()->hasAuthorities(['superadmin', 'user_management']), 403);
 
                 $user = User::lockForUpdate()->findOrFail($request->id);
 
@@ -133,7 +135,7 @@ class ProfileController extends Controller
     private function authorizeUserEdit(Request $request, User $user): void
     {
         if ($request->user()->id !== $user->id && $user->hasAuthority('superadmin')) {
-            abort_unless($request->user()->can('authority'), 403);
+            abort_unless($request->user()->hasAuthorities(['superadmin', 'authority']), 403);
         }
     }
 }

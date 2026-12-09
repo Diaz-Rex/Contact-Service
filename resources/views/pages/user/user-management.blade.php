@@ -5,13 +5,20 @@
         <x-navbars.navs.auth titlePage="User Management" section="Super Admin"></x-navbars.navs.auth>
 
         <style>
-            #itrtable .user-email { overflow-wrap: anywhere; min-width: 12rem; }
+            #itrtable .user-email {
+                overflow-wrap: anywhere;
+                min-width: 12rem;
+            }
         </style>
 
         <div class="container-fluid py-4 service-content">
             <header class="service-page-heading">
-                <div><h1>User Management</h1><p>Create accounts and manage user status.</p></div>
-                <button type="button" class="btn btn-service" id="addUser"><i class="fa-solid fa-user-plus me-2" aria-hidden="true"></i>Add user</button>
+                <div>
+                    <h1>User Management</h1>
+                    <p>Create accounts and manage user status.</p>
+                </div>
+                <button type="button" class="btn btn-service" id="addUser"><i class="fa-solid fa-user-plus me-2"
+                        aria-hidden="true"></i>Add user</button>
             </header>
 
             <section class="service-panel" aria-labelledby="usersTitle">
@@ -24,14 +31,21 @@
                             <option value="1" @selected(request('active') === '1')>Active</option>
                             <option value="0" @selected(request('active') === '0')>Inactive</option>
                         </select>
-                        <button type="button" class="btn btn-service-outline" id="refreshUsers"><i class="fa-solid fa-rotate me-2" aria-hidden="true"></i>Refresh</button>
+                        <button type="button" class="btn btn-service-outline" id="refreshUsers"><i
+                                class="fa-solid fa-rotate me-2" aria-hidden="true"></i>Refresh</button>
                     </div>
                 </div>
                 <div class="service-panel-body table-responsive">
                     <button type="button" id="proceed" hidden>Refresh</button>
                     <table class="table table-hover styled-table w-100" id="itrtable" aria-labelledby="usersTitle">
                         <thead>
-                            <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Actions</th></tr>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Created</th>
+                                <th scope="col">Actions</th>
+                            </tr>
                         </thead>
                         <tbody></tbody>
                     </table>
