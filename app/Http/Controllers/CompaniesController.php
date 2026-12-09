@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\companiesModel;
 use App\Models\ContactsModel;
+use App\Models\EmailsModel;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Http\Request;
@@ -41,7 +42,10 @@ class CompaniesController extends Controller
             ->orderBy('contact_nane')
             ->get(['contact_nane', 'contact']);
 
-        return view('companies.guestUserInfo', compact('company', 'contacts'));
+        $emails = EmailsModel::where('companies_id', $company->id)
+            ->orderBy('email_name')->get(['email_name', 'email']);
+
+        return view('companies.guestUserInfo', compact('company', 'contacts', 'emails'));
     }
 
     public function guestAdmin(Request $request)
@@ -217,6 +221,50 @@ class CompaniesController extends Controller
                     return $row->created_when?->format('M d, Y g:i A') ?? '—';
                 })
                 ->make(true);
+        }
+
+        if ($request->getting === 'emails') {
+            $data = EmailsModel::query()
+                ->leftJoin('users as creator', 'creator.id', '=', 'emails.created_by')
+                ->where('emails.companies_id', $company->id)
+                ->select('emails.id', 'emails.email_name', 'emails.email', 'emails.created_when', 'creator.name as creator_name');
+
+            return DataTables::of($data)
+                ->whitelist(['emails.email_name', 'emails.email', 'emails.created_when', 'creator.name'])
+                ->addColumn('created_date', function ($row) {
+                    return $row->created_when?->format('M d, Y g:i A') ?? '—';
+                })
+                ->make(true);
+        }
+
+        if ($request->type === 'get_email') {
+            $request->validate(['id' => ['required', 'integer']]);
+            $email = EmailsModel::where('companies_id', $company->id)->findOrFail($request->id);
+
+            return response()->json($email->only('id', 'email_name', 'email'));
+        }
+
+        if ($request->type === 'add_email' || $request->type === 'edit_email') {
+            $request->validate([
+                'id' => [$request->type === 'edit_email' ? 'required' : 'nullable', 'integer'],
+                'email_name' => ['required', 'string', 'max:255'],
+                'email' => ['required', 'email', 'max:255'],
+            ]);
+
+            if ($request->type === 'edit_email') {
+                $email = EmailsModel::where('companies_id', $company->id)->findOrFail($request->id);
+            } else {
+                $email = new EmailsModel();
+                $email->companies_id = $company->id;
+                $email->created_by = $request->user()->id;
+                $email->created_when = now();
+            }
+
+            $email->email_name = $request->email_name;
+            $email->email = $request->email;
+            $email->save();
+
+            return response()->json(['message' => $request->type === 'add_email' ? 'Email added.' : 'Email updated.']);
         }
 
         if ($request->type === 'get_contact') {

@@ -12,6 +12,7 @@
         .guest-info-content { padding: 1.25rem; }
         .business-contact { display: flex; align-items: center; gap: .9rem; width: 100%; padding: 1rem; border: 1px solid #e0e7df; border-radius: 14px; background: white; color: #122d22; box-shadow: 0 3px 10px #1638240d; text-align: left; }
         .business-contact:hover, .business-contact:focus-visible { border-color: #69a97b; }
+        .business-contact + .business-contact { margin-top: .75rem; }
         .business-contact-icon { display: grid; flex: 0 0 45px; height: 45px; place-items: center; border-radius: 10px; background: #e8f2e9; color: #145034; font-size: 1.15rem; }
         .business-contact-label { flex: 1; font-size: 1rem; font-weight: 700; }
         .guest-contact-list { display: grid; gap: .65rem; text-align: left; }
@@ -39,6 +40,11 @@
                 <span class="business-contact-label">Business Contact</span>
                 <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             </button>
+            <button type="button" class="business-contact" id="businessEmail">
+                <span class="business-contact-icon"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
+                <span class="business-contact-label">Business Email</span>
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
         </div>
     </main>
 
@@ -46,6 +52,34 @@
         <script>
             $(document).ready(function () {
                 const contacts = @json($contacts);
+                const emails = @json($emails);
+
+                $('#businessEmail').click(function () {
+                    const list = document.createElement('div');
+                    list.className = 'guest-contact-list';
+
+                    if (!emails.length) {
+                        const empty = document.createElement('p');
+                        empty.className = 'guest-contact-empty';
+                        empty.textContent = 'No business emails available.';
+                        list.appendChild(empty);
+                    }
+
+                    emails.forEach(function (email) {
+                        const item = document.createElement('div');
+                        item.className = 'guest-contact-item';
+                        const name = document.createElement('span');
+                        name.className = 'guest-contact-name';
+                        name.textContent = email.email_name;
+                        const value = document.createElement('span');
+                        value.className = 'guest-contact-value';
+                        value.textContent = email.email;
+                        item.append(name, value);
+                        list.appendChild(item);
+                    });
+
+                    Swal.fire({ title: 'Business Emails', html: list, confirmButtonText: 'Close', confirmButtonColor: '#0d5035' });
+                });
 
                 $('#businessContact').click(function () {
                     const list = document.createElement('div');
