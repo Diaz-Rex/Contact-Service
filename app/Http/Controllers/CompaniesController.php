@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\companiesModel;
 use App\Models\ContactsModel;
 use App\Models\EmailsModel;
+use App\Models\GoogleRecordModel;
+use App\Models\ConnectCompaniesModel;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Http\Request;
@@ -18,6 +20,16 @@ use Yajra\DataTables\Facades\DataTables;
 
 class CompaniesController extends Controller
 {
+    private function connectionTypeName(int $type): string
+    {
+        return [
+            0 => 'Website', 1 => 'Facebook', 2 => 'YouTube', 3 => 'Instagram', 4 => 'TikTok',
+            5 => 'LinkedIn', 6 => 'X (Twitter)', 7 => 'Pinterest', 8 => 'WhatsApp', 9 => 'Telegram',
+            10 => 'Messenger', 11 => 'Snapchat', 12 => 'Reddit', 13 => 'Threads', 14 => 'Discord',
+            15 => 'Twitch', 16 => 'Vimeo', 17 => 'WeChat', 18 => 'LINE', 19 => 'Viber',
+        ][$type] ?? 'Other';
+    }
+
     public function guest(): View
     {
         $companies = companiesModel::query()
@@ -45,7 +57,25 @@ class CompaniesController extends Controller
         $emails = EmailsModel::where('companies_id', $company->id)
             ->orderBy('email_name')->get(['email_name', 'email']);
 
-        return view('companies.guestUserInfo', compact('company', 'contacts', 'emails'));
+        $locations = GoogleRecordModel::where('companies_id', $company->id)
+            ->orderBy('address')
+            ->get(['id', 'address', 'latitude', 'longitude']);
+
+        $connectionLogos = ['website', 'facebook', 'youtube', 'instagram', 'tiktok', 'linkedin', 'x', 'pinterest', 'whatsapp', 'telegram', 'messenger', 'snapchat', 'reddit', 'threads', 'discord', 'twitch', 'vimeo', 'wechat', 'line', 'viber'];
+        $connections = ConnectCompaniesModel::where('companies_id', $company->id)
+            ->orderBy('type')
+            ->get(['id', 'type', 'link'])
+            ->map(function ($connection) use ($connectionLogos) {
+                $type = (int) $connection->type;
+                return [
+                    'id' => $connection->id,
+                    'name' => $this->connectionTypeName($type),
+                    'link' => $connection->link,
+                    'logo' => asset('assets/logos/' . ($connectionLogos[$type] ?? 'website') . '.svg'),
+                ];
+            });
+
+        return view('companies.guestUserInfo', compact('company', 'contacts', 'emails', 'locations', 'connections'));
     }
 
     public function guestAdmin(Request $request)
@@ -76,14 +106,17 @@ class CompaniesController extends Controller
                     return '<img class="guest-company-logo" src="' . e(asset($row->logo_path)) . '" alt="" loading="lazy">';
                 })
                 ->editColumn('color_scheme', function ($row) {
-                    if (! preg_match('/^#[0-9a-f]{6}$/iD', $row->color_scheme ?? '')) {
+                    $colors = array_map('trim', explode(',', $row->color_scheme ?? ''));
+                    if (count($colors) !== 2 || ! collect($colors)->every(fn ($color) => preg_match('/^#[0-9a-f]{6}$/iD', $color))) {
                         return 'â€”';
                     }
 
-                    $color = e($row->color_scheme);
+                    $first = e($colors[0]);
+                    $second = e($colors[1]);
 
                     return '<span class="guest-company-color"><span class="guest-company-swatch" style="background-color: '
-                        . $color . '" aria-hidden="true"></span>' . $color . '</span>';
+                        . $first . '" aria-hidden="true"></span><span class="guest-company-swatch" style="background-color: '
+                        . $second . '" aria-hidden="true"></span>' . $first . ', ' . $second . '</span>';
                 })
                 ->addColumn('created_date', function ($row) {
                     return $row->created_when?->format('M d, Y g:i A') ?? 'â€”';
@@ -111,7 +144,7 @@ class CompaniesController extends Controller
                 'id' => [$request->type === 'edit_company' ? 'required' : 'nullable', 'integer'],
                 'company_name' => ['required', 'string', 'max:255'],
                 'category' => ['nullable', 'string', 'max:255'],
-                'color_scheme' => ['required', 'string', 'regex:/^#[0-9a-f]{6}$/iD'],
+                'color_scheme' => ['required', 'string', 'regex:/^#[0-9a-f]{6},\s*#[0-9a-f]{6}$/iD'],
                 'logo' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             ]);
 
@@ -208,6 +241,103 @@ class CompaniesController extends Controller
         }
 
         $company = companiesModel::findOrFail($companyId);
+
+        if ($request->getting === 'connections') {
+            $data = ConnectCompaniesModel::query()
+                ->leftJoin('users as creator', 'creator.id', '=', 'connect_companies.created_by')
+                ->where('connect_companies.companies_id', $company->id)
+                ->select('connect_companies.id', 'connect_companies.type', 'connect_companies.link', 'connect_companies.created_when', 'creator.name as creator_name');
+
+            return DataTables::of($data)
+                ->whitelist(['connect_companies.type', 'connect_companies.link', 'connect_companies.created_when', 'creator.name'])
+                ->editColumn('type', fn ($row) => $this->connectionTypeName((int) $row->type))
+                ->addColumn('logo', function ($row) {
+                    $logos = ['website', 'facebook', 'youtube', 'instagram', 'tiktok', 'linkedin', 'x', 'pinterest', 'whatsapp', 'telegram', 'messenger', 'snapchat', 'reddit', 'threads', 'discord', 'twitch', 'vimeo', 'wechat', 'line', 'viber'];
+                    $logo = $logos[(int) $row->type] ?? 'website';
+
+                    return '<img src="' . e(asset('assets/logos/' . $logo . '.svg')) . '" alt="' . e($this->connectionTypeName((int) $row->type)) . ' logo" class="connection-logo" loading="lazy">';
+                })
+                ->addColumn('created_date', fn ($row) => $row->created_when ? \Illuminate\Support\Carbon::parse($row->created_when)->format('M d, Y g:i A') : '—')
+                ->rawColumns(['logo'])
+                ->make(true);
+        }
+
+        if ($request->type === 'get_connection') {
+            $request->validate(['id' => ['required', 'integer']]);
+            $connection = ConnectCompaniesModel::where('companies_id', $company->id)->findOrFail($request->id);
+
+            return response()->json($connection->only('id', 'type', 'link'));
+        }
+
+        if (in_array($request->type, ['add_connection', 'edit_connection'], true)) {
+            $request->validate([
+                'id' => [$request->type === 'edit_connection' ? 'required' : 'nullable', 'integer'],
+                'connection_type' => ['required', 'integer', 'between:0,19'],
+                'link' => ['required', 'string', 'url', 'max:2048'],
+            ]);
+
+            $connection = $request->type === 'edit_connection'
+                ? ConnectCompaniesModel::where('companies_id', $company->id)->findOrFail($request->id)
+                : new ConnectCompaniesModel();
+            if ($request->type === 'add_connection') {
+                $connection->companies_id = $company->id;
+                $connection->created_by = $request->user()->id;
+                $connection->created_when = now();
+            }
+            $connection->fill(['type' => $request->connection_type, 'link' => $request->link])->save();
+
+            return response()->json(['message' => $request->type === 'add_connection' ? 'Connection added.' : 'Connection updated.']);
+        }
+
+        if ($request->getting === 'locations') {
+            $data = GoogleRecordModel::query()
+                ->leftJoin('users as creator', 'creator.id', '=', 'google_records.created_by')
+                ->where('google_records.companies_id', $company->id)
+                ->select('google_records.id', 'google_records.address', 'google_records.latitude', 'google_records.longitude', 'google_records.google_place_id', 'google_records.created_when', 'creator.name as creator_name');
+
+            return DataTables::of($data)
+                ->whitelist(['google_records.address', 'google_records.created_when', 'creator.name'])
+                ->addColumn('created_date', fn ($row) => $row->created_when?->format('M d, Y g:i A') ?? '—')
+                ->make(true);
+        }
+
+        if ($request->type === 'get_location') {
+            $request->validate(['id' => ['required', 'integer']]);
+            $location = GoogleRecordModel::where('companies_id', $company->id)->findOrFail($request->id);
+
+            return response()->json($location->only('id', 'address', 'latitude', 'longitude', 'google_place_id'));
+        }
+
+        if (in_array($request->type, ['add_location', 'edit_location'], true)) {
+            $request->validate([
+                'id' => [$request->type === 'edit_location' ? 'required' : 'nullable', 'integer'],
+                'address' => ['required', 'string', 'max:255'],
+                'latitude' => ['required', 'numeric', 'between:-90,90'],
+                'longitude' => ['required', 'numeric', 'between:-180,180'],
+                'google_place_id' => ['nullable', 'string', 'max:255'],
+            ]);
+
+            $location = $request->type === 'edit_location'
+                ? GoogleRecordModel::where('companies_id', $company->id)->findOrFail($request->id)
+                : new GoogleRecordModel();
+
+            if ($request->type === 'add_location') {
+                $location->companies_id = $company->id;
+                $location->created_by = $request->user()->id;
+                $location->created_when = now();
+            }
+
+            $location->fill($request->only('address', 'latitude', 'longitude', 'google_place_id'))->save();
+
+            return response()->json(['message' => $request->type === 'add_location' ? 'Location added.' : 'Location updated.']);
+        }
+
+        if ($request->type === 'delete_location') {
+            $request->validate(['id' => ['required', 'integer']]);
+            GoogleRecordModel::where('companies_id', $company->id)->findOrFail($request->id)->delete();
+
+            return response()->json(['message' => 'Location deleted.']);
+        }
 
         if ($request->getting === 'contacts') {
             $data = ContactsModel::query()

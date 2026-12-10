@@ -28,14 +28,21 @@
             .guest-company-color { display: inline-flex; align-items: center; gap: .45rem; }
             .guest-company-swatch { width: 16px; height: 16px; border: 1px solid #d1d9d6; border-radius: 4px; }
             #companyForm .form-control-color { width: 3rem; }
+            .guest-link-codes { display: grid; grid-template-columns: 1fr; gap: 1rem; max-width: 100%; }
+            .guest-link-code-panel { padding: 1rem; border: 1px solid #e0e7df; border-radius: 12px; background: #fff; text-align: center; }
+            .guest-link-code-panel svg { max-width: 100%; height: auto; }
+            #guestLinkQr { display: flex; justify-content: center; margin: .5rem auto; }
+            #guestLinkQr img { max-width: 220px; }
+            @media (min-width: 768px) { .guest-link-codes { grid-template-columns: 1fr 1fr; } }
         </style>
 
         <div class="container-fluid py-4 service-content">
             <header class="service-page-heading">
                 <div><h1>Guest Admin</h1></div>
-                <button type="button" class="btn btn-service" id="addCompany">
-                    <i class="fa-solid fa-plus me-2" aria-hidden="true"></i>Add Company
-                </button>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-service" id="showGuestLinkCodes"><i class="fa-solid fa-qrcode me-2" aria-hidden="true"></i>Guest Link QR / Barcode</button>
+                    <button type="button" class="btn btn-service" id="addCompany"><i class="fa-solid fa-plus me-2" aria-hidden="true"></i>Add Company</button>
+                </div>
             </header>
 
             <section class="service-panel" aria-labelledby="companyListTitle">
@@ -77,7 +84,48 @@
                 });
 
                 const endpoint = @json(route('guest-admin.index'));
+                const guestUserLink = @json(config('services.guest_user_link'));
                 let companyDialogOpen = false;
+
+                function loadScript(src, id) {
+                    return new Promise((resolve, reject) => {
+                        if (window[id]) return resolve();
+                        const existing = document.querySelector(`script[data-code-library="${id}"]`);
+                        if (existing) { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', reject, { once: true }); return; }
+                        const script = document.createElement('script');
+                        script.src = src; script.dataset.codeLibrary = id; script.onload = resolve; script.onerror = reject;
+                        document.head.appendChild(script);
+                    });
+                }
+
+                $('#showGuestLinkCodes').on('click', async function () {
+                    if (!guestUserLink) { await Swal.fire({ icon: 'error', title: 'Guest link is not configured', text: 'Set GUEST_USER_LINK in .env and clear the config cache.' }); return; }
+                    const safeLink = $('<div>').text(guestUserLink).html();
+                    await Swal.fire({
+                        title: 'Guest User Link',
+                        html: `<div id="guestLinkDownloadArea"><div class="guest-link-codes"><div class="guest-link-code-panel"><div id="guestQrImageArea"><strong>QR Code</strong><div id="guestLinkQr"></div></div><button type="button" class="btn btn-sm btn-service mt-2" id="downloadGuestQr">Download QR PNG</button></div><div class="guest-link-code-panel"><div id="guestBarcodeImageArea"><strong>Barcode</strong><svg id="guestLinkBarcode"></svg></div><button type="button" class="btn btn-sm btn-service mt-2" id="downloadGuestBarcode">Download Barcode PNG</button></div></div><a href="${safeLink}" target="_blank" rel="noopener noreferrer">${safeLink}</a></div>`,
+                        confirmButtonText: 'Close', confirmButtonColor: '#087868', width: 720,
+                        didOpen: async function () {
+                            try {
+                                await Promise.all([
+                                    loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', 'QRCode'),
+                                    loadScript('https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js', 'JsBarcode')
+                                ]);
+                                new QRCode(document.getElementById('guestLinkQr'), { text: guestUserLink, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+                                JsBarcode('#guestLinkBarcode', guestUserLink, { format: 'CODE128', width: 1.25, height: 90, margin: 8, displayValue: false, lineColor: '#102d20' });
+                                const downloadPng = async (elementId, fileName) => {
+                                    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'html2canvas');
+                                    const canvas = await html2canvas(document.getElementById(elementId), { backgroundColor: '#ffffff', scale: 2, useCORS: true });
+                                    const link = document.createElement('a'); link.download = fileName; link.href = canvas.toDataURL('image/png'); link.click();
+                                };
+                                document.getElementById('downloadGuestQr').addEventListener('click', () => downloadPng('guestQrImageArea', 'guest-user-link-qr.png').catch(() => Swal.showValidationMessage('Could not create the QR PNG. Please try again.')));
+                                document.getElementById('downloadGuestBarcode').addEventListener('click', () => downloadPng('guestBarcodeImageArea', 'guest-user-link-barcode.png').catch(() => Swal.showValidationMessage('Could not create the barcode PNG. Please try again.')));
+                            } catch (error) {
+                                Swal.showValidationMessage('Could not load QR and barcode generators. Check the internet connection and try again.');
+                            }
+                        }
+                    });
+                });
 
                 $('#proceed').click(function () {
                     if ($.fn.DataTable.isDataTable('#itrtable')) {
@@ -136,10 +184,12 @@
                                         <input class="form-control" type="text" id="companyCategory" name="category" maxlength="255">
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label" for="companyColor">Color scheme</label>
+                                        <label class="form-label" for="companyColorOne">Color scheme</label>
                                         <div class="d-flex align-items-center gap-2">
-                                            <input class="form-control form-control-color" type="color" id="companyColor" name="color_scheme" value="#843054">
-                                            <output for="companyColor" id="companyColorValue"></output>
+                                            <input class="form-control form-control-color" type="color" id="companyColorOne" value="#d47da3" aria-label="First company color">
+                                            <input class="form-control form-control-color" type="color" id="companyColorTwo" value="#3875f0" aria-label="Second company color">
+                                            <output id="companyColorValue"></output>
+                                            <input type="hidden" name="color_scheme" value="#d47da3, #3875f0">
                                         </div>
                                     </div>
                                     <div>
@@ -158,18 +208,27 @@
                             allowEscapeKey: () => !Swal.isLoading(),
                             didOpen: function (popup) {
                                 const form = popup.querySelector('#companyForm');
-                                const color = form.elements.color_scheme;
+                                const colorOne = popup.querySelector('#companyColorOne');
+                                const colorTwo = popup.querySelector('#companyColorTwo');
+                                const colorScheme = form.elements.color_scheme;
 
                                 form.elements.company_name.value = company?.company_name ?? '';
                                 form.elements.category.value = company?.category ?? '';
 
-                                if (/^#[0-9a-f]{6}$/i.test(company?.color_scheme ?? '')) {
-                                    color.value = company.color_scheme;
+                                const savedColors = (company?.color_scheme ?? '').split(',').map(color => color.trim());
+                                if (savedColors.length === 2 && savedColors.every(color => /^#[0-9a-f]{6}$/i.test(color))) {
+                                    colorOne.value = savedColors[0];
+                                    colorTwo.value = savedColors[1];
                                 }
 
                                 const value = popup.querySelector('#companyColorValue');
-                                value.textContent = color.value;
-                                color.addEventListener('input', function () { value.textContent = color.value; });
+                                const updateColors = function () {
+                                    colorScheme.value = `${colorOne.value}, ${colorTwo.value}`;
+                                    value.textContent = colorScheme.value;
+                                };
+                                updateColors();
+                                colorOne.addEventListener('input', updateColors);
+                                colorTwo.addEventListener('input', updateColors);
 
                                 if (company?.logo_url) {
                                     const currentLogo = popup.querySelector('#currentCompanyLogo');

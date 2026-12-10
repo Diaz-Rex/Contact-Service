@@ -2,6 +2,12 @@
 
 return [
 
+    'google_maps' => [
+        'api_key' => env('GOOGLE_API_MAP_KEY'),
+    ],
+
+    'guest_user_link' => env('GUEST_USER_LINK'),
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services
