@@ -273,7 +273,7 @@
         .swal2-container.guest-swal-container { background: rgba(6, 28, 20, .52) !important; backdrop-filter: blur(4px); }
         .swal2-popup.guest-swal {
             --line-s: color-mix(in srgb, var(--ink) 16%, #e2e8e2);
-            position: relative; width: min(92vw, 430px); padding: 0 0 1.5rem; overflow: hidden; border-radius: 22px; background: #fff; color: #14281f;
+            position: relative; width: min(94vw, 560px); padding: 0 0 1.5rem; overflow: hidden; border-radius: 22px; background: #fff; color: #14281f;
             box-shadow: 0 30px 60px -22px rgba(6, 30, 20, .55); font-family: inherit;
         }
         .guest-swal::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 7px; background: linear-gradient(90deg, var(--ink), var(--c2)); }
@@ -285,7 +285,7 @@
         }
         .guest-swal .swal2-icon.guest-swal-icon .swal2-icon-content { font-size: 1.7rem; animation: none !important; }
         .guest-swal .swal2-title { padding: .5rem 1.2rem .1rem; color: var(--ink); font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; }
-        .guest-swal .swal2-html-container { max-height: 50vh; margin: .9rem 1.2rem .2rem; padding: 0 .15rem .3rem; overflow-y: auto; }
+        .guest-swal .swal2-html-container { max-height: 55vh; margin: .9rem 1.5rem .2rem; padding: 0 .15rem .3rem; overflow-y: auto; }
         .guest-swal .swal2-close {
             top: .8rem; right: .8rem; width: 34px; height: 34px; border-radius: 50%; color: var(--ink); font-size: 1.6rem; transition: transform .3s, background .3s;
         }
@@ -323,8 +323,8 @@
         }
         .guest-contact-item:hover .guest-contact-avatar { background: var(--btn, var(--ink)); color: #fff; transform: rotate(-6deg) scale(1.06); }
         .guest-contact-details { flex: 1; min-width: 0; }
-        .guest-contact-name { display: block; color: var(--ink); font-weight: 800; }
-        .guest-contact-value { display: block; margin-top: .15rem; color: #4a5750; font-size: .95rem; }
+        .guest-contact-name { display: block; color: var(--ink); font-weight: 800; line-height: 1.35; }
+        .guest-contact-value { display: block; margin-top: .15rem; color: #4a5750; font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
         .guest-contact-action {
             display: grid; flex: 0 0 42px; height: 42px; place-items: center; border-radius: 50%; text-decoration: none;
             background: color-mix(in srgb, var(--ink) 9%, #fff); color: var(--ink); transition: transform .25s, background .25s, color .25s, box-shadow .25s;
@@ -503,7 +503,8 @@
                     const value = document.createElement('span');
                     value.className = 'guest-contact-value';
                     value.textContent = valueText;
-                    details.append(name, value);
+                    details.append(name);
+                    if (valueText) details.append(value);
                     return details;
                 }
 
@@ -525,7 +526,8 @@
                         item.className = 'guest-contact-item';
                         item.style.setProperty('--i', index);
                         const number = (contact.contact || '').trim();
-                        item.append(avatar('fa-solid fa-phone'), textBlock(contact.contact_nane || 'Business Contact', number || '—'));
+                        const contactName = (contact.contact_nane || '').trim();
+                        item.append(avatar('fa-solid fa-phone'), textBlock(contactName || number || '—', contactName ? (number || '—') : ''));
 
                         const dialNumber = number.replace(/[\s().-]/g, '');
                         if (/^\+?[0-9*#]+$/.test(dialNumber) && /[0-9]/.test(dialNumber)) {

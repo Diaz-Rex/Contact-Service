@@ -239,7 +239,7 @@
                                     <form id="contactForm" class="text-start">
                                         <div class="mb-3">
                                             <label class="form-label" for="contactName">Contact Name</label>
-                                            <input class="form-control" type="text" name="contact_nane" id="contactName" maxlength="255" required>
+                                            <input class="form-control" type="text" name="contact_nane" id="contactName" maxlength="255">
                                         </div>
                                         <div>
                                             <label class="form-label" for="contactValue">Contact</label>

@@ -407,7 +407,7 @@ class CompaniesController extends Controller
         if ($request->type === 'add_contact' || $request->type === 'edit_contact') {
             $request->validate([
                 'id' => [$request->type === 'edit_contact' ? 'required' : 'nullable', 'integer'],
-                'contact_nane' => ['required', 'string', 'max:255'],
+                'contact_nane' => ['nullable', 'string', 'max:255'],
                 'contact' => ['required', 'string', 'max:255'],
             ]);
 
@@ -420,7 +420,7 @@ class CompaniesController extends Controller
                 $contact->created_when = now();
             }
 
-            $contact->contact_nane = $request->contact_nane;
+            $contact->contact_nane = $request->filled('contact_nane') ? $request->contact_nane : null;
             $contact->contact = $request->contact;
             $contact->save();
 
